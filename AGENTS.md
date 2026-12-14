@@ -96,4 +96,4 @@ Tablas con `company_id`: users, products, customers, sales, categories, cash_ses
 - `.env` y `.webview2_data/` no deben commitearse (webview2 generó mucho ruido en el staging de git).
 - `backend/pos.db` es residuo de una versión vieja; el modo offline usa la ruta que diga `DATABASE_URL` (`sqlite:///...`).
 - `backend/__init__.py` existe para que PyInstaller empaquete `backend.app`. Con él, pytest importa los tests como `backend.tests.*` y `conftest.py` DEBE importar la app con `from backend.app import app` explícito (el orden de sys.path no distingue la copia vieja de la raíz).
-- Python 3.13 en `.venv`. Dependencias pinneadas en `requirements.txt` (Flask 3, waitress, pywebview, pyinstaller, pytest).
+- Python 3.13 en `.venv`. Dependencias del servidor pinneadas en `requirements.txt` (Flask 3, waitress, pymysql…); las de escritorio/dev (`pywebview`, `pyinstaller`, `pytest`) en `requirements-desktop.txt` — Render solo instala `requirements.txt` (su Python es 3.14, incompatible con `pyinstaller==6.11.1`).

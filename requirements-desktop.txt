@@ -1,0 +1,6 @@
+# Dependencias SOLO de escritorio/dev (no las instala el servidor/Render)
+# Usadas por: build_desktop.bat (pyinstaller), desktop.py (pywebview), pytest
+pywebview==5.4
+pyinstaller==6.11.1
+
+pytest==8.3.4
