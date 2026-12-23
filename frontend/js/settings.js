@@ -149,7 +149,7 @@ async function changePassword() {
     document.getElementById('confirm-pwd').style.borderColor = '';
 
   } catch (e) {
-    showToast(e.message || 'Error al actualizar la contraseña', 'error');
+    showApiError(e, 'Error al actualizar la contraseña');
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalHtml;
@@ -340,8 +340,8 @@ async function saveTasaSettings() {
       statusEl.style.background = 'rgba(239,68,68,0.1)';
       statusEl.style.color = '#ef4444';
       statusEl.style.border = '1px solid rgba(239,68,68,0.3)';
-      statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${e.message}`;
+      statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${friendlyMessage(e)}`;
     }
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }

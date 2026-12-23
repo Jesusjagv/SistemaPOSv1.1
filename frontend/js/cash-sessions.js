@@ -35,7 +35,7 @@ async function init() {
     await loadHistory();
     renderDenominations();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 
   // Mostrar tasa en modal de apertura
@@ -133,7 +133,7 @@ async function confirmOpenSession() {
     await checkCurrentSession();
     await loadHistory();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-lock-open"></i> Abrir Caja';
@@ -158,7 +158,7 @@ async function showReporteX() {
 
     openModal('modal-reporte');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -178,7 +178,7 @@ async function startClosingFlow() {
     fillCloseModal(data);
     openModal('modal-cierre');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -413,7 +413,7 @@ async function confirmCloseSession() {
     await checkCurrentSession();
     await loadHistory();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   } finally {
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-cash-register"></i> Confirmar Cierre y Generar Reporte Z';
@@ -590,7 +590,8 @@ async function loadHistory() {
       </tr>`;
     }).join('');
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:2rem;color:#fb7185;">${e.message}</td></tr>`;
+    showApiError(e);
+    showTableError('history-tbody', 9);
   }
 }
 
@@ -606,7 +607,7 @@ async function viewSessionDetail(sid) {
     currentReportData = data;
     openModal('modal-session-detail');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -619,7 +620,7 @@ async function reopenSession(sid) {
     await checkCurrentSession();
     await loadHistory();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 

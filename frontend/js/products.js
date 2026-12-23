@@ -18,6 +18,7 @@ async function init() {
   }
 
   // ── Cargar categorías y productos (sin bloquear por tasa BCV) ──
+  showTableLoading('products-tbody', 10, 'Cargando productos...');
   try {
     const [cats, prods] = await Promise.all([
       api.get('/products/categories/all'),
@@ -30,7 +31,7 @@ async function init() {
     renderProducts(products);
     updateStats(products);
   } catch (e) {
-    showToast('Error cargando productos: ' + e.message, 'error');
+    showApiError(e, 'Error cargando productos');
     document.getElementById('products-tbody').innerHTML =
       `<tr><td colspan="10" style="text-align:center;padding:2rem;">
         <div class="empty-state">
@@ -544,7 +545,7 @@ async function saveProduct() {
     products = await api.get('/products?active=all');
     renderProducts(products);
     updateStats(products);
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) { showApiError(e); }
 }
 
 async function deleteProduct(id, name) {
@@ -556,7 +557,7 @@ async function deleteProduct(id, name) {
       products = await api.get('/products?active=all');
       renderProducts(products);
       updateStats(products);
-    } catch (e) { showToast(e.message, 'error'); }
+    } catch (e) { showApiError(e); }
   });
 }
 
@@ -734,7 +735,7 @@ async function saveStockAdjustment() {
     products = await api.get('/products?active=all');
     renderProducts(products);
     updateStats(products);
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) { showApiError(e); }
 }
 
 /* ── Categories Modal ──────────────────────────────────── */
@@ -770,7 +771,7 @@ async function deleteCategory(id) {
     renderProducts(products);
     updateStats(products);
   } catch (e) { 
-    showToast(e.message, 'error'); 
+    showApiError(e); 
   }
 }
 
@@ -787,7 +788,7 @@ async function createCategory() {
     populateCatFilter();
     populateCatSelect();
     document.getElementById('new-cat-name').value = '';
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) { showApiError(e); }
 }
 
 /* ── Barcode Scanner Logic (1D Native Preferred) ───── */
@@ -1140,7 +1141,7 @@ async function saveCombo() {
     renderProducts(products);
     updateStats(products);
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   } finally {
     const btn = document.querySelector('#combo-modal .btn-primary');
     btn.disabled = false;

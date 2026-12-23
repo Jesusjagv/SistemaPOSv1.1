@@ -62,6 +62,7 @@ function switchTab(tab) {
 
 /* ── Companies ──────────────────────────────────── */
 async function loadCompanies() {
+  showTableLoading('companies-tbody', 6);
   try {
     companies = await api.get('/superadmin/');
     renderCompanies(companies);
@@ -69,7 +70,8 @@ async function loadCompanies() {
     updateRequestsBadge(companies);
     checkForNewRegistrations(companies);
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
+    showTableError('companies-tbody', 6);
   }
 }
 
@@ -228,7 +230,8 @@ async function loadRequests() {
     companies = all; // keep in sync
     renderRequests(all);
   } catch (e) {
-    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--rose);">Error: ${e.message}</td></tr>`;
+    showApiError(e);
+    showTableError('requests-tbody', 6);
   }
 }
 
@@ -310,7 +313,7 @@ async function registerCompany() {
     closeModal('register-modal');
     await loadCompanies();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -325,7 +328,7 @@ function confirmToggle(id, newStatus) {
       showToast(`Empresa ${newStatus ? 'activada' : 'desactivada'}`, 'success');
       await loadCompanies();
     } catch (e) {
-      showToast(e.message, 'error');
+      showApiError(e);
     }
   });
 }
@@ -338,7 +341,7 @@ async function approveCompany(id) {
       await loadCompanies();
       if (currentTab === 'requests') await loadRequests();
     } catch (e) {
-      showToast(e.message, 'error');
+      showApiError(e);
     }
   });
 }
@@ -351,7 +354,7 @@ async function rejectCompany(id) {
       await loadCompanies();
       if (currentTab === 'requests') await loadRequests();
     } catch (e) {
-      showToast(e.message, 'error');
+      showApiError(e);
     }
   });
 }
@@ -383,7 +386,7 @@ async function confirmExtendTrial() {
     await loadCompanies();
     if (currentTab === 'requests') await loadRequests();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -414,7 +417,7 @@ function openEditModal(id) {
       </tr>`
     ).join('');
   }).catch(e => {
-    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--rose);">Error: ${e.message}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--text-muted);">${friendlyMessage(e)}</td></tr>`;
   });
 }
 
@@ -431,7 +434,7 @@ async function saveEditCompany() {
     closeModal('edit-modal');
     await loadCompanies();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 

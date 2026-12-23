@@ -24,12 +24,14 @@ let currentDetailDebtId = null;
 // ── Load debts ─────────────────────────────────────────
 
 async function loadDebts() {
+  showTableLoading('debts-tbody', 9);
   try {
     allDebts = await api.get('/debts');
     renderDebts(allDebts);
     updateStats(allDebts);
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
+    showTableError('debts-tbody', 9);
   }
 }
 
@@ -134,7 +136,7 @@ async function openRegisterModal() {
     sel.onchange = updateCreditInfo;
   } catch (e) {
     sel.innerHTML = '<option value="">Error cargando clientes</option>';
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -208,7 +210,7 @@ async function registerDebt() {
     closeModal('register-modal');
     await loadDebts();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -281,7 +283,8 @@ async function openDetail(id) {
     const payBtn = document.getElementById('detail-pay-btn');
     payBtn.style.display = bal > 0 ? 'inline-flex' : 'none';
   } catch (e) {
-    body.innerHTML = `<div style="color:var(--rose);padding:1rem;">Error: ${escHtml(e.message)}</div>`;
+    body.innerHTML = `<div style="color:var(--text-muted);padding:1rem;text-align:center;">No se pudo cargar la información</div>`;
+    showApiError(e);
   }
 }
 
@@ -317,7 +320,7 @@ async function openPayModal() {
     closeModal('detail-modal');
     openModal('pay-modal');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -458,7 +461,7 @@ async function submitPayment() {
       openDetail(currentDetailDebtId);
     }
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -482,7 +485,7 @@ async function openReminder(id) {
     }
     openModal('reminder-modal');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 

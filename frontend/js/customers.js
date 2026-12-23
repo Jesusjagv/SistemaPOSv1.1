@@ -9,7 +9,10 @@ async function init() {
     customers = await api.get('/customers');
     renderCustomers(customers);
     updateStats(customers);
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) {
+    showApiError(e);
+    showErrorEl(document.getElementById('customer-grid'));
+  }
 }
 init();
 
@@ -27,7 +30,7 @@ function searchCustomers(term) {
       const results = await api.get(`/customers?search=${encodeURIComponent(term)}`);
       customers = results;
       renderCustomers(results);
-    } catch (e) { showToast(e.message, 'error'); }
+    } catch (e) { showApiError(e); }
   }, 300);
 }
 
@@ -113,7 +116,7 @@ async function saveCustomer() {
     customers = await api.get('/customers');
     renderCustomers(customers);
     updateStats(customers);
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) { showApiError(e); }
 }
 
 async function deleteCustomer(id, name) {
@@ -124,7 +127,7 @@ async function deleteCustomer(id, name) {
       customers = customers.filter(c => c.id !== id);
       renderCustomers(customers);
       updateStats(customers);
-    } catch (e) { showToast(e.message, 'error'); }
+    } catch (e) { showApiError(e); }
   });
 }
 
@@ -162,5 +165,5 @@ async function openDetail(id) {
       </div>` : '<div class="empty-state"><i class="fa-solid fa-receipt"></i><p>Sin compras registradas</p></div>'}
     `;
     openModal('detail-modal');
-  } catch (e) { showToast(e.message, 'error'); }
+  } catch (e) { showApiError(e); }
 }

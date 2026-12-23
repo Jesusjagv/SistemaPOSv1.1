@@ -799,6 +799,22 @@ ul { list-style: none; }
   background: var(--bg-card);
   box-shadow: var(--shadow-card);
 }
+
+/* En pantallas angostas se ocultan columnas secundarias para que la
+   columna de Acciones quede visible sin scroll horizontal */
+@media (max-width: 1100px) {
+  #products-table th:nth-child(2), #products-table td:nth-child(2),
+  #products-table th:nth-child(3), #products-table td:nth-child(3),
+  #products-table th:nth-child(6), #products-table td:nth-child(6),
+  #products-table th:nth-child(7), #products-table td:nth-child(7) {
+    display: none;
+  }
+  #sales-table th:nth-child(3), #sales-table td:nth-child(3),
+  #sales-table th:nth-child(4), #sales-table td:nth-child(4),
+  #sales-table th:nth-child(5), #sales-table td:nth-child(5) {
+    display: none;
+  }
+}
 table { width: 100%; border-collapse: collapse; }
 table th {
   background: var(--bg-primary);
@@ -1533,8 +1549,9 @@ table tbody tr.row-warning td:first-child { box-shadow: inset 3px 0 0 var(--ambe
 }
 
 @media (max-width: 768px) {
-  /* Ocultar tabla, mostrar tarjetas */
-  .table-wrapper {
+  /* Ocultar tabla, mostrar tarjetas (solo productos; el resto de páginas
+     mantiene su tabla con scroll horizontal) */
+  #products-table-wrapper {
     display: none !important;
   }
   .product-cards-container {

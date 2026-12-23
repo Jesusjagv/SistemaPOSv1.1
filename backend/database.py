@@ -473,21 +473,39 @@ class ConnectionPool:
             self._size += 1
 
     def acquire(self):
-        try:
-            return self._pool.get_nowait()
-        except queue.Empty:
-            with self._lock:
-                if self._size < self._max_size:
-                    conn = _create_connection()
-                    self._size += 1
-                    return conn
-            # Cola vacía y pool al máximo: esperar con timeout en vez de colgarnos
+        # Valida cada conexión con ping: descarta sockets muertos
+        # (wait_timeout, conexiones rotas) y crea reemplatos al momento.
+        for _ in range(self._max_size + 1):
             try:
-                return self._pool.get(timeout=10)
+                conn = self._pool.get_nowait()
             except queue.Empty:
-                raise PoolTimeoutError(
-                    'Sin conexiones disponibles en el pool de base de datos'
-                )
+                with self._lock:
+                    if self._size < self._max_size:
+                        conn = _create_connection()
+                        self._size += 1
+                        return conn
+                # Cola vacía y pool al máximo: esperar con timeout en vez de colgarnos
+                try:
+                    conn = self._pool.get(timeout=10)
+                except queue.Empty:
+                    raise PoolTimeoutError(
+                        'Sin conexiones disponibles en el pool de base de datos'
+                    )
+            try:
+                conn.ping(reconnect=True)
+            except Exception:
+                # Conexión muerta: cerrarla y buscar/crear otra
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+                with self._lock:
+                    self._size -= 1
+                continue
+            return conn
+        raise PoolTimeoutError(
+            'Sin conexiones disponibles en el pool de base de datos'
+        )
 
     def release(self, conn):
         try:

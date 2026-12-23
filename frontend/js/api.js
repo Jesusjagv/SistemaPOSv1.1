@@ -35,7 +35,32 @@ function requireAuth() {
   return true;
 }
 
+/* ── Errores tipificados de la API ──────────────── */
+class ApiError extends Error {
+  constructor(message, kind = 'client', status = 0, detail = '') {
+    super(message);
+    this.name = 'ApiError';
+    this.kind = kind;   // network | timeout | server | rate_limit | client | auth
+    this.status = status;
+    this.detail = detail; // detalle tecnico (solo para consola)
+  }
+}
+
+// Mensajes amigables para usuarios no tecnicos
+const API_MESSAGES = {
+  network:    'No pudimos conectar con el sistema. Revisa tu internet e inténtalo de nuevo.',
+  timeout:    'El sistema está tardando mucho en responder. Espera unos segundos e inténtalo de nuevo.',
+  server:     'Tuvimos un problema al procesar tu solicitud. Intenta de nuevo en unos segundos.',
+  rate_limit: 'Estás haciendo demasiadas solicitudes seguidas. Espera un momento e inténtalo de nuevo.'
+};
+
+const REQUEST_TIMEOUT_MS = 20000;
+
 async function apiRequest(method, path, body = null) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new ApiError(API_MESSAGES.network, 'network');
+  }
+
   const token = getToken();
   const opts = {
     method,
@@ -47,37 +72,59 @@ async function apiRequest(method, path, body = null) {
   if (body && method !== 'GET') {
     opts.body = JSON.stringify(body);
   }
-
-  try {
-    const resp = await fetch(`${BASE_URL}/api${path}`, opts);
-    const text = await resp.text();
-    let data;
-    try {
-      data = JSON.parse(text);
-    } catch (parseErr) {
-      if (resp.status === 401 || resp.status === 302) {
-        clearSession();
-        window.location.href = '/index.html';
-        return null;
-      }
-      throw new Error('Respuesta inesperada del servidor. Tu sesión pudo haber expirado. Inicia sesión nuevamente.');
-    }
-
-    if (resp.status === 401) {
-      clearSession();
-      window.location.href = '/index.html';
-      return null;
-    }
-    if (!resp.ok) {
-      throw new Error(data.error || data.msg || `Error ${resp.status}`);
-    }
-    return data;
-  } catch (err) {
-    if (err.name === 'TypeError') {
-      throw new Error('No se puede conectar con el servidor. Verifica que Flask esté corriendo.');
-    }
-    throw err;
+  // Timeout de 20s (AbortSignal.timeout: Chrome 103+, WebView2 moderno)
+  if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+    opts.signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   }
+
+  let resp;
+  try {
+    resp = await fetch(`${BASE_URL}/api${path}`, opts);
+  } catch (fetchErr) {
+    if (fetchErr && (fetchErr.name === 'TimeoutError' || fetchErr.name === 'AbortError')) {
+      throw new ApiError(API_MESSAGES.timeout, 'timeout');
+    }
+    // TypeError de fetch = fallo de red (servidor apagado, sin internet, CORS)
+    throw new ApiError(API_MESSAGES.network, 'network');
+  }
+
+  const text = await resp.text();
+  let data = null;
+  let parsed = true;
+  try {
+    data = JSON.parse(text);
+  } catch (parseErr) {
+    parsed = false;
+  }
+  const backendMsg = parsed && data ? (data.error || data.msg || '') : '';
+
+  if (resp.status === 401 || resp.status === 302) {
+    // 401 en login = credenciales invalidas (error de negocio), no sesion expirada
+    if (path.startsWith('/auth/login')) {
+      throw new ApiError(backendMsg || 'Credenciales incorrectas', 'client', 401, backendMsg);
+    }
+    clearSession();
+    window.location.href = '/index.html';
+    return null;
+  }
+
+  if (!resp.ok) {
+    if (resp.status >= 500) {
+      console.error('[API] Error del servidor:', resp.status, backendMsg || text.slice(0, 300));
+      throw new ApiError(API_MESSAGES.server, 'server', resp.status, backendMsg);
+    }
+    if (resp.status === 429) {
+      throw new ApiError(API_MESSAGES.rate_limit, 'rate_limit', resp.status, backendMsg);
+    }
+    // 4xx: error de negocio — se muestra el mensaje especifico del backend
+    throw new ApiError(backendMsg || `Error ${resp.status}`, 'client', resp.status, backendMsg);
+  }
+
+  if (!parsed) {
+    console.error('[API] Respuesta no JSON:', resp.status, text.slice(0, 300));
+    throw new ApiError(API_MESSAGES.server, 'server', resp.status, 'Respuesta no JSON');
+  }
+  return data;
 }
 
 const api = {
@@ -110,6 +157,71 @@ function showToast(message, type = 'info', duration = 3500) {
     toast.classList.add('out');
     setTimeout(() => toast.remove(), 300);
   }, duration);
+}
+
+/* ── Toast de error tipificado ──────────────────── */
+let _lastErrorToastAt = 0;
+
+// Mensaje amigable para el usuario (sin tocar la UI)
+function friendlyMessage(err, prefix = '') {
+  const kind = (err && err.kind) || 'server';
+  if (kind === 'client' || kind === 'auth') {
+    let msg = (err && err.message) || API_MESSAGES.server;
+    if (prefix) msg = `${prefix}: ${msg}`;
+    return msg;
+  }
+  return API_MESSAGES[kind] || API_MESSAGES.server;
+}
+
+function showApiError(err, prefix = '') {
+  const kind = (err && err.kind) || 'server';
+  const msg = friendlyMessage(err, prefix);
+  let type = 'error';
+  if (kind === 'rate_limit') type = 'warning';
+
+  // Throttle: si fallan varios requests en paralelo, un solo toast cada 5s
+  if (kind === 'network' || kind === 'timeout' || kind === 'server') {
+    const now = Date.now();
+    if (now - _lastErrorToastAt < 5000) return;
+    _lastErrorToastAt = now;
+  }
+
+  showToast(msg, type, kind === 'server' ? 5000 : 3500);
+}
+
+/* ── Estados de carga / error en tablas ─────────── */
+function showTableLoading(tbodyId, colspan, text = 'Cargando datos...') {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  tbody.innerHTML =
+    `<tr><td colspan="${colspan}" style="text-align:center;padding:1.5rem;color:var(--text-muted);">
+      <span class="spinner" style="vertical-align:middle;margin-right:8px;"></span>${text}
+    </td></tr>`;
+}
+
+function showTableError(tbodyId, colspan) {
+  const tbody = document.getElementById(tbodyId);
+  if (!tbody) return;
+  tbody.innerHTML =
+    `<tr><td colspan="${colspan}" style="text-align:center;padding:1.5rem;color:var(--text-muted);">
+      <i class="fa-solid fa-circle-exclamation" style="margin-right:6px;"></i>No se pudieron cargar los datos
+    </td></tr>`;
+}
+
+/* ── Estados de carga / error en contenedores (div) ── */
+function showLoadingEl(el, text = 'Cargando datos...') {
+  if (!el) return;
+  el.innerHTML =
+    `<div class="loading-state"><span class="spinner"></span><p>${text}</p></div>`;
+}
+
+function showErrorEl(el) {
+  if (!el) return;
+  el.innerHTML =
+    `<div class="empty-state">
+      <i class="fa-solid fa-circle-exclamation" style="color:var(--text-muted);"></i>
+      <p>No se pudieron cargar los datos</p>
+    </div>`;
 }
 
 /* ── Currency Formatters ─────────────────────────── */
@@ -299,6 +411,7 @@ function confirmAction(message, onConfirm) {
 
 /* ── Export global ───────────────────────────────── */
 window.api         = api;
+window.ApiError    = ApiError;
 window.getToken    = getToken;
 window.getUser     = getUser;
 window.saveSession = saveSession;
@@ -306,6 +419,12 @@ window.clearSession = clearSession;
 window.isLoggedIn  = isLoggedIn;
 window.requireAuth = requireAuth;
 window.showToast   = showToast;
+window.showApiError = showApiError;
+window.friendlyMessage = friendlyMessage;
+window.showTableLoading = showTableLoading;
+window.showTableError   = showTableError;
+window.showLoadingEl    = showLoadingEl;
+window.showErrorEl      = showErrorEl;
 window.fmtUSD      = fmtUSD;
 window.fmtBS       = fmtBS;
 window.toBs        = toBs;
@@ -533,6 +652,14 @@ function showSecurityQuestionsModal() {
     }
   });
 }
+
+/* ── Deteccion de conexion (offline/online) ─────── */
+window.addEventListener('offline', () => {
+  showToast('Se perdió tu conexión a internet.', 'warning', 5000);
+});
+window.addEventListener('online', () => {
+  showToast('Conexión restablecida.', 'success', 3000);
+});
 
 // Verificar al cargar cada página (excepto login y registro)
 if (isLoggedIn() && !window.location.pathname.includes('index.html') && !window.location.pathname.includes('register.html')) {

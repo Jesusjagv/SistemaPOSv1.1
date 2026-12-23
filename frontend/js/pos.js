@@ -18,6 +18,7 @@ let kbdCartIndex = -1; // índice de línea del carrito seleccionada con teclado
 
 /* ── Bootstrap ─────────────────────────────────────── */
 async function init() {
+  showLoadingEl(document.getElementById('products-grid'), 'Cargando productos...');
   try {
     // Load rate first
     const rateData = await api.get('/exchange/rate');
@@ -53,9 +54,8 @@ async function init() {
     // Comprobar turno de caja
     await checkCashSession();
   } catch (e) {
-    showToast(e.message, 'error');
-    document.getElementById('products-grid').innerHTML =
-      `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation"></i><p>${e.message}</p></div>`;
+    showApiError(e);
+    showErrorEl(document.getElementById('products-grid'));
   }
 }
 
@@ -850,7 +850,7 @@ async function searchCustomers(term) {
       const first = container.querySelector('.cust-result-item');
       if (first) first.tabIndex = 0;
     } catch (e) {
-      showToast(e.message, 'error');
+      showApiError(e);
     }
   }, 300);
 }
@@ -948,7 +948,7 @@ async function processSale() {
     btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> COBRAR';
 
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
     btn.disabled = false;
     btn.innerHTML = '<i class="fa-solid fa-check-circle"></i> COBRAR';
   }
@@ -1167,7 +1167,7 @@ async function forceRateUpdate() {
     showToast(data.message, 'success');
     renderCart();
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 
@@ -1591,7 +1591,7 @@ async function refreshProducts() {
     applyFilters();
     showToast('Productos actualizados', 'success');
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
   }
 }
 

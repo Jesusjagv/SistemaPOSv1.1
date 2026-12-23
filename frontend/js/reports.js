@@ -81,6 +81,7 @@ async function loadReports() {
   const to   = document.getElementById('date-to').value;
 
   showChartLoading(true);
+  showTableLoading('sales-tbody', 10, 'Cargando ventas...');
 
   try {
     const [summary, topProds, daily, sales] = await Promise.all([
@@ -102,7 +103,8 @@ async function loadReports() {
     document.getElementById('btn-download-sales').disabled = sales.length === 0;
     document.getElementById('btn-download-detailed').disabled = sales.length === 0;
   } catch (e) {
-    showToast(e.message, 'error');
+    showApiError(e);
+    showTableError('sales-tbody', 10);
   } finally {
     showChartLoading(false);
   }
@@ -462,7 +464,7 @@ async function openSaleDetail(sid) {
     
     openModal('sale-detail-modal');
   } catch (e) {
-    showToast('Error cargando detalles de venta: ' + e.message, 'error');
+    showApiError(e, 'Error cargando detalles de venta');
   }
 }
 
@@ -564,7 +566,7 @@ async function downloadSaleExcel(sid, saleData) {
     XLSX.writeFile(wb, 'Recibo_' + sale.sale_number + '.xlsx');
     
   } catch (e) {
-    showToast('Error generando Excel: ' + e.message, 'error');
+    showApiError(e, 'Error generando Excel');
     console.error('Excel Error:', e);
   }
 }
@@ -619,7 +621,7 @@ async function downloadDetailedSalesExcel() {
     showToast('Reporte descargado exitosamente', 'success');
     
   } catch (e) {
-    showToast('Error al generar reporte: ' + e.message, 'error');
+    showApiError(e, 'Error al generar reporte');
     console.error('Excel Error:', e);
   }
 }
@@ -678,7 +680,7 @@ async function clearChatHistory() {
     await api.delete('/reports/chat/history');
     openAssistantModal();
   } catch (e) {
-    showToast('Error al limpiar historial: ' + e.message, 'error');
+    showApiError(e, 'Error al limpiar historial');
   }
 }
 
@@ -727,7 +729,7 @@ async function sendChatMessage() {
     }
   } catch (e) {
     typing.remove();
-    addChatMessage('assistant', 'Error: ' + e.message);
+    addChatMessage('assistant', friendlyMessage(e));
   }
 }
 
