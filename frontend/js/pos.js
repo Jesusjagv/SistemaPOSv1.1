@@ -1080,16 +1080,7 @@ function sendReceiptWhatsApp() {
     phone = prompt('Ingrese el número de teléfono (Ej: 04141234567):');
     if (!phone) return; // User cancelled
   }
-  
-  // Clean phone number (remove spaces, plus, dashes)
-  phone = phone.replace(/[^0-9]/g, '');
-  // Assume Venezuela code if not provided
-  if (phone.length === 11 && phone.startsWith('0')) {
-    phone = '58' + phone.substring(1);
-  } else if (phone.length === 10 && (phone.startsWith('4') || phone.startsWith('2'))) {
-    phone = '58' + phone;
-  }
-  
+
   const now = new Date(sale.created_at || Date.now());
   const dateStr = now.toLocaleDateString('es-VE') + ' - ' + now.toLocaleTimeString('es-VE', {hour: '2-digit', minute:'2-digit'});
   const bcv = parseFloat(sale.exchange_rate).toLocaleString('es-VE', {minimumFractionDigits:2});
@@ -1117,24 +1108,7 @@ function sendReceiptWhatsApp() {
   text += `Tasa BCV del día: ${bcv} Bs/$\n`;
   text += `-----------------------------------\n`;
   text += `🚀 ¡Gracias por su compra!\nConserve este recibo electrónico.`;
-  const encoded = encodeURIComponent(text);
-  const deepLink = `whatsapp://send?phone=${phone}&text=${encoded}`;
-  const fallback = `https://wa.me/${phone}?text=${encoded}`;
-  
-  // Try native protocol via hidden iframe (bypasses browser interception)
-  const iframe = document.createElement('iframe');
-  iframe.style.display = 'none';
-  iframe.src = deepLink;
-  document.body.appendChild(iframe);
-  
-  // If the protocol didn't trigger after 1.5s, fallback to wa.me
-  setTimeout(() => {
-    document.body.removeChild(iframe);
-    // Only fallback if page is still visible (protocol didn't switch away)
-    if (!document.hidden) {
-      window.location.href = fallback;
-    }
-  }, 1500);
+  openWhatsApp(phone, text);
 }
 
 /* ── POS Mobile Navigation ────────────────────────────── */

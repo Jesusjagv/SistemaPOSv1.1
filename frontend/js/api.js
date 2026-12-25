@@ -159,6 +159,52 @@ function showToast(message, type = 'info', duration = 3500) {
   }, duration);
 }
 
+/* ── WhatsApp: abrir app con mensaje precargado ──── */
+function isMobileDevice() {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent)); // iPadOS
+}
+
+function normalizePhone(raw) {
+  let num = String(raw || '').replace(/[^0-9]/g, '');
+  if (!num) return '';
+  // Quitar prefijo internacional 00 (ej: 0058412...)
+  if (num.startsWith('00')) num = num.slice(2);
+  // Prefijo local VE (0412... → 58412...)
+  if (num.startsWith('0')) num = '58' + num.slice(1);
+  // Sin código de país ni NANP → asumir Venezuela
+  else if (!num.startsWith('58') && !num.startsWith('1')) num = '58' + num;
+  return num;
+}
+
+function openWhatsApp(phoneRaw, text) {
+  const phone = normalizePhone(phoneRaw);
+  // Venezuela: 58 + 10 dígitos; aceptar hasta 15 (estándar internacional)
+  if (phone.length < 12 || phone.length > 15) {
+    showToast('Número de teléfono inválido. Use el formato 04121234567 o +58 4121234567.', 'error');
+    return false;
+  }
+  const encoded = encodeURIComponent(text || '');
+
+  if (isMobileDevice()) {
+    // Deep link a la app nativa. Debe lanzarse SÍNCRONO dentro del gesto del
+    // usuario (clic/tap): un iframe o un setTimeout hace que el navegador
+    // bloquee el esquema whatsapp:// y abra la página web en su lugar.
+    const a = document.createElement('a');
+    a.href = `whatsapp://send?phone=${phone}&text=${encoded}`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    return true;
+  }
+
+  // Escritorio: WhatsApp Web con el chat precargado
+  // (desde la PC no es posible abrir la app del teléfono)
+  window.open(`https://wa.me/${phone}?text=${encoded}`, '_blank');
+  return true;
+}
+
 /* ── Toast de error tipificado ──────────────────── */
 let _lastErrorToastAt = 0;
 

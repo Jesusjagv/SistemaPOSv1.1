@@ -489,25 +489,9 @@ async function openReminder(id) {
   }
 }
 
-function normalizePhone(raw) {
-  let num = raw.replace(/[^0-9]/g, '');
-  if (!num) return '';
-  // Strip leading 00 (e.g. 0058412...)
-  if (num.startsWith('00')) num = num.slice(2);
-  // If starts with local prefix 0 (e.g. 0412... → 58412...)
-  if (num.startsWith('0')) num = '58' + num.slice(1);
-  // If starts with 58 but is too short, pad it (should not happen)
-  else if (!num.startsWith('58') && !num.startsWith('1')) num = '58' + num;
-  // Minimum valid length for VE (58 + 10 digits = 12 chars)
-  return num;
-}
-
 function sendWhatsApp() {
   if (!reminderData) return;
-  const phone = normalizePhone(reminderData.phone || '');
-  const text = encodeURIComponent(reminderData.message);
-  const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
-  window.open(url, '_blank');
+  openWhatsApp(reminderData.phone || '', reminderData.message);
 }
 
 // ── Overdue alert (dashboard) ─────────────────────────
