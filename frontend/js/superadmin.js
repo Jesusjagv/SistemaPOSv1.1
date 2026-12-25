@@ -7,7 +7,7 @@
   if (!requireAuth()) return;
   const user = getUser();
   if (user.role !== 'superadmin') {
-    window.location.href = '/pos.html';
+    window.location.replace('/pos.html');
     return;
   }
 

@@ -3,10 +3,10 @@
    ====================================================== */
 
 (function () {
-  // Redirect if already logged in
+  // Redirect if already logged in (replace: no dejar register en el historial)
   if (isLoggedIn()) {
     const u = getUser();
-    window.location.href = u.role === 'superadmin' ? '/superadmin.html' : '/pos.html';
+    window.location.replace(u.role === 'superadmin' ? '/superadmin.html' : '/pos.html');
     return;
   }
 

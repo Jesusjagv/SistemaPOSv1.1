@@ -19,17 +19,46 @@ function saveSession(token, user) {
 }
 
 function clearSession() {
-  localStorage.removeItem('pos_token');
-  localStorage.removeItem('pos_user');
+  // Datos de sesión/empresa: no deben sobrevivir a un logout
+  ['pos_token', 'pos_user', 'pos_company_status', 'pos_trial_days']
+    .forEach(k => localStorage.removeItem(k));
 }
 
 function isLoggedIn() {
   return !!getToken();
 }
 
+// Decodifica el payload del JWT sin verificar firma (solo para leer exp)
+function isTokenExpired() {
+  const token = getToken();
+  if (!token) return true;
+  try {
+    const b64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(b64));
+    return !payload.exp || payload.exp * 1000 <= Date.now();
+  } catch (e) {
+    return true; // token malformado = inválido
+  }
+}
+
+// Sesión presente y con token vigente (no vencido)
+function sessionValid() {
+  return isLoggedIn() && !isTokenExpired();
+}
+
+// Páginas que NO requieren sesión (login/registro/recuperar contraseña)
+function isPublicPage() {
+  const p = window.location.pathname;
+  return p === '/' || p === '' ||
+    /\/(index|register|forgot-password)\.html$/.test(p);
+}
+
 function requireAuth() {
-  if (!isLoggedIn()) {
-    window.location.href = '/index.html';
+  if (!sessionValid()) {
+    clearSession();
+    // replace(): la página sin sesión no queda en el historial,
+    // así que el botón "atrás" no regresa a ella
+    window.location.replace('/index.html');
     return false;
   }
   return true;
@@ -104,7 +133,7 @@ async function apiRequest(method, path, body = null) {
       throw new ApiError(backendMsg || 'Credenciales incorrectas', 'client', 401, backendMsg);
     }
     clearSession();
-    window.location.href = '/index.html';
+    window.location.replace('/index.html');
     return null;
   }
 
@@ -352,7 +381,8 @@ function getRate() { return currentRate; }
 /* ── Logout ──────────────────────────────────────── */
 function logout() {
   clearSession();
-  window.location.href = '/index.html';
+  // replace(): la página autenticada sale del historial → "atrás" no la restaura
+  window.location.replace('/index.html');
 }
 
 /* ── Date/Time ───────────────────────────────────── */
@@ -708,6 +738,16 @@ window.addEventListener('online', () => {
 });
 
 // Verificar al cargar cada página (excepto login y registro)
-if (isLoggedIn() && !window.location.pathname.includes('index.html') && !window.location.pathname.includes('register.html')) {
+if (sessionValid() && !isPublicPage()) {
   setTimeout(checkSecurityQuestions, 500);
 }
+
+/* ── Navegación hacia atrás / bfcache ─────────────── */
+// Al restaurar una página desde la caché de ida y vuelta (atrás/adelante)
+// los scripts NO se re-ejecutan, así que revalidamos la sesión aquí.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return; // solo restauración desde bfcache
+  if (!isPublicPage() && !sessionValid()) {
+    window.location.replace('/index.html');
+  }
+});
